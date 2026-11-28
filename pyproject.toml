@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "course-cad-api"
+version = "1.2.0"
+description = "A local parametric solid modeling SDK for a computer graphics course"
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+dependencies = ["cadquery-ocp-novtk==7.9.3.1.1"]
+
+[project.scripts]
+course-cad = "cadapi.__main__:main"
+
+[tool.setuptools]
+packages = ["cadapi"]
+
+[tool.setuptools.package-data]
+cadapi = ["viewer.html", "studio.html", "history.js"]

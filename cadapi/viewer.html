@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAD API · 模型预览</title>
+<style>
+  :root { color-scheme: light; --ink: #202925; --mute: #59665e; --line: #cdd2c9; --paper: #fafaf6; --orange: #ed8b4f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.55 "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 3px solid #b85316; outline-offset: -3px; }
+  [hidden] { display: none !important; }
+  .mono, dd, .brand, #zoom { font-family: "IBM Plex Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  header { min-height: 62px; padding: 12px clamp(18px, 4vw, 64px); background: #24352f; color: #f7f6ef; display: flex; align-items: center; gap: 18px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; letter-spacing: -.065em; font-weight: 700; }
+  .brand::before { content: ""; width: 12px; height: 19px; border: 2px solid var(--orange); border-left-width: 5px; transform: skewY(-24deg); }
+  header span:last-child { padding-left: 18px; border-left: 1px solid #65736c; color: #d8ded6; font-size: 13px; letter-spacing: .05em; }
+  main { max-width: 1800px; margin: auto; padding: 28px clamp(16px, 4vw, 64px) 30px; }
+  h1 { margin: 0 0 21px; font-size: clamp(25px, 3.2vw, 42px); letter-spacing: -.045em; line-height: 1.27; overflow-wrap: anywhere; }
+  .workspace { border: 1px solid #aeb8ad; display: grid; grid-template-columns: minmax(0,1fr) minmax(246px, 25%); background: #fff; }
+  .drawing { min-width: 0; display: flex; flex-direction: column; }
+  .tools { min-height: 52px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+  .views, .scale-controls { display: flex; align-items: center; gap: 2px; }
+  button { border: 0; background: transparent; border-radius: 2px; line-height: 1.3; min-height: 32px; padding: 4px 9px; }
+  button:hover { background: #e8ece4; }
+  button[aria-pressed="true"] { background: #263c33; color: #fff; }
+  #mesh, #section-toggle { border: 1px solid var(--line); }
+  .view-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  #section-toggle:disabled, #save-section:disabled { color: var(--mute); opacity: .52; cursor: default; }
+  #section-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 9px 14px; background: #f5f6ef; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .plane-axes, .plane-coordinate, .plane-slider { display: flex; gap: 6px; align-items: center; }
+  .plane-axes button { font: 13px "IBM Plex Mono", Menlo, monospace; min-width: 30px; min-height: 29px; border: 1px solid #bbc5b9; background: white; }
+  .plane-axes button[aria-pressed="true"] { color: white; background: #304c40; border-color: #304c40; }
+  .plane-coordinate input { width: 9ch; min-height: 29px; background: white; color: var(--ink); border: 1px solid #aeb9ad; padding: 3px 5px; font: 13px Menlo, monospace; }
+  .plane-slider { flex: 1 1 130px; min-width: 110px; color: var(--mute); font: 11px Menlo, monospace; }
+  .plane-slider input { width: 0; flex: 1; min-width: 30px; accent-color: #426554; }
+  .inspecting #model { width: 46%; }
+  #section-board { position: absolute; inset: 0 0 0 46%; display: flex; flex-direction: column; padding: 10px 12px 0; background: #fcfcf7; border-left: 1px solid #aeb8ad; }
+  .section-heading, .section-readout { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
+  .section-heading { color: #45594b; font-size: 12px; }
+  #save-section { min-height: 28px; padding: 3px 7px; border: 1px solid var(--line); }
+  #section-plot { display: block; width: 100%; flex: 1; min-height: 0; }
+  .section-readout { border-top: 1px solid var(--line); justify-content: flex-start; padding: 9px 0; gap: 4px 16px; color: var(--mute); font-size: 12px; }
+  .section-readout strong { font-weight: 650; color: #203c2d; }
+  #section-message { font-size: 12px; overflow-wrap: anywhere; }
+  #section-message.error { color: #962f1d; }
+  .inspecting #feature-view { max-width: calc(46% - 20px); }
+  #mesh[aria-pressed="true"] { border-color: #263c33; }
+  .stage { position: relative; min-height: 290px; height: clamp(365px, 57vh, 750px); flex: 1 1 auto; overflow: hidden;
+    background-color: #edf0e9;
+    background-image: linear-gradient(#52645010 1px, transparent 1px), linear-gradient(90deg,#52645010 1px, transparent 1px);
+    background-size: 24px 24px; }
+  #model { width: 100%; height: 100%; position: absolute; inset: 0; touch-action: none; cursor: grab; }
+  #model:active { cursor: grabbing; }
+  #axes { position: absolute; left: 12px; bottom: 10px; width: 88px; height: 80px; pointer-events: none; }
+  .status { padding: 7px 12px 7px 16px; min-height: 45px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; border-top: 1px solid var(--line); color: var(--mute); font-size: 12px; }
+  #zoom { text-align: center; min-width: 5ch; }
+  .scale-controls button { min-width: 32px; }
+  #reset { border-left: 1px solid var(--line); border-radius: 0; margin-left: 5px; }
+  aside { min-width: 0; border-left: 1px solid #aeb8ad; padding: 2px 20px; background: #fbfcf8; max-height: clamp(463px, calc(57vh + 97px), 848px); overflow: auto; }
+  aside section { padding: 17px 0 16px; }
+  aside section + section { border-top: 1px solid var(--line); }
+  h2 { margin: 0 0 11px; font-size: 15px; line-height: 1.4; letter-spacing: -.015em; }
+  dl { margin: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 8px; }
+  dt { color: var(--mute); overflow-wrap: anywhere; }
+  dd { margin: 0; text-align: right; }
+  .unit { font-family: inherit; font-size: 11px; color: var(--mute); }
+  .param { font-size: 12px; }
+  ol { margin: 0; padding-left: 23px; }
+  li { padding: 3px 0 4px 4px; overflow-wrap: anywhere; }
+  li::marker { font: 12px Menlo, Consolas, monospace; color: var(--mute); }
+  li span { display: block; color: var(--mute); font-size: 11px; }
+  .live #features li { padding: 1px 0; }
+  .history-step { display: block; width: 100%; overflow-wrap: anywhere; text-align: left; padding: 6px 9px; border-left: 3px solid transparent; }
+  .history-step[aria-current="step"] { background: #e4ebe2; border-left-color: #3d6756; }
+  .history-step:disabled, #return-final:disabled { opacity: .55; cursor: default; }
+  #feature-view { position: absolute; top: 10px; left: 12px; max-width: calc(100% - 24px); display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 3px 8px; border: 1px solid #c0ccc0; background: #fafcf6f2; font-size: 12px; }
+  #stage-label { overflow-wrap: anywhere; }
+  #return-final { color: #254d3a; font-weight: 600; padding: 4px 7px; }
+  #mobile-history { display: none; }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 21px; }
+  .title-row h1 { margin: 0; }
+  #download { flex: none; padding: 8px 12px; border: 1px solid #75867b; }
+  #download:disabled, #editor button:disabled { opacity: .48; cursor: default; }
+  #param-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .param-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(64px, 35%); align-items: center; gap: 10px; margin: 7px 0; }
+  .param-row label { font: 12px/1.25 "IBM Plex Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .param-row input { width: 100%; padding: 5px 6px; border: 1px solid #abb8ab; border-radius: 2px; background: white; color: var(--ink); font: 14px Menlo, Consolas, monospace; min-height: 34px; }
+  .edit-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 14px; }
+  #build { background: #263c33; color: white; padding: 6px 14px; }
+  #restore { color: #36473d; }
+  #feedback { margin: 7px 0 0; font-size: 12px; color: var(--mute); overflow-wrap: anywhere; }
+  #feedback:empty { margin: 0; }
+  #feedback.error { color: #962f1d; }
+  .live .workspace { grid-template-columns: minmax(0,1fr) minmax(276px, 26%); }
+  .live .drawing #metric-section { padding: 14px 18px; border-top: 1px solid var(--line); }
+  .live #metric-section h2 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .live #metrics { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+  .live #metrics dt { font-size: 11px; }
+  .live #metrics dd { margin-top: 2px; text-align: left; font-size: 14px; }
+  .live aside { max-height: clamp(529px, calc(57vh + 172px), 923px); }
+  @media (max-width: 750px) {
+    header { min-height: 49px; } main { padding-top: 21px; } .title-row { margin-bottom: 16px; }
+    .workspace, .live .workspace { grid-template-columns: 1fr; }
+    aside, .live aside { border-left: 0; border-top: 1px solid #aeb8ad; max-height: none; }
+    .live .drawing #metric-section { padding: 9px 12px; }
+    .live #metrics { justify-content: flex-start; }
+    .param-row input { font-size: 16px; }
+    #mobile-history { display: block; max-width: 100%; font: inherit; color: var(--ink); }
+    .stage { height: clamp(290px, 52vh, 510px); }
+    .tools { padding: 7px 8px; } .status { padding: 6px 8px; }
+  }
+  .embedded { overflow: hidden; }
+  .embedded header, .embedded .title-row { display: none; }
+  .embedded main { max-width: none; margin: 0; padding: 0; }
+  .embedded .workspace { border: 0; }
+  .embedded .stage { height: clamp(330px, 36vw, 540px); flex: 0 0 auto; }
+  .embedded.live aside { max-height: clamp(498px, calc(36vw + 168px), 708px); }
+  .embedded.inspecting.live aside { max-height: clamp(548px, calc(36vw + 218px), 758px); }
+  .embedded .view-actions { display: flex; gap: 8px; }
+  .embedded #download { color: white; background: #263c33; padding: 5px 12px; border-color: #263c33; }
+  @media (max-width: 750px) {
+    .embedded .stage { height: clamp(280px, 72vw, 390px); }
+    .embedded.live aside, .embedded.inspecting.live aside { max-height: none; }
+    .inspecting .stage, .embedded.inspecting .stage { height: clamp(560px, 112vw, 700px); }
+    .inspecting #model { width: 100%; height: 43%; }
+    .inspecting #axes { bottom: 57%; }
+    .inspecting #feature-view { max-width: calc(100% - 24px); }
+    #section-board { inset: 43% 0 0; border-left: 0; border-top: 1px solid #aeb8ad; }
+    #section-controls { gap: 6px 12px; padding: 7px 9px; }
+    .plane-coordinate input { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<header><span class="brand">CAD API</span><span id="mode">模型预览</span></header>
+<main>
+  <div class="title-row"><h1 id="title"></h1><button id="download" type="button" hidden>导出 ZIP</button></div>
+  <div class="workspace">
+    <section class="drawing" aria-label="模型视图">
+      <div class="tools">
+        <div class="views" aria-label="视角">
+          <button type="button" data-view="iso" aria-pressed="true">轴测</button>
+          <button type="button" data-view="top" aria-pressed="false">顶视</button>
+          <button type="button" data-view="front" aria-pressed="false">前视</button>
+          <button type="button" data-view="right" aria-pressed="false">右视</button>
+        </div>
+        <div class="view-actions"><button type="button" id="section-toggle" aria-label="剖面分析" aria-controls="section-controls section-board" aria-pressed="false" hidden>剖面分析</button><button type="button" id="mesh" aria-pressed="false">三角网格</button></div>
+      </div>
+      <div id="section-controls" hidden>
+        <div class="plane-axes" role="group" aria-label="剖切面法向"><span>法向</span>
+          <button type="button" data-plane="x" aria-label="X 法向" aria-pressed="false">X</button><button type="button" data-plane="y" aria-label="Y 法向" aria-pressed="false">Y</button><button type="button" data-plane="z" aria-label="Z 法向" aria-pressed="true">Z</button>
+        </div>
+        <label class="plane-coordinate">坐标 <input id="section-position" type="number" step="any" aria-label="剖切坐标（毫米）"> mm</label>
+        <div class="plane-slider"><span id="section-min"></span><input id="section-slider" type="range" min="0" max="1000" step="1" aria-label="移动剖切面"><span id="section-max"></span></div>
+      </div>
+      <div class="stage">
+        <canvas id="model" tabindex="0" aria-label="三维模型。方向键旋转，加减键缩放，Home 键复位。"></canvas>
+        <canvas id="axes" aria-label="空间坐标轴"></canvas>
+        <section id="section-board" aria-label="剖面图" hidden>
+          <div class="section-heading"><strong id="section-caption"></strong><button id="save-section" type="button" disabled>下载 SVG</button></div>
+          <svg id="section-plot" viewBox="0 0 360 268" role="img" aria-label="按等比例绘制的剖面轮廓，斜线表示实体材料">
+            <defs><pattern id="hatching" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#f4dfc4"/><path d="M-2,2 L2,-2 M0,8 L8,0 M6,10 L10,6" fill="none" stroke="#ae774b" stroke-width=".9"/></pattern></defs>
+            <g id="section-grid"></g><g id="section-contours" fill="url(#hatching)" fill-rule="evenodd" stroke="#514538" stroke-width="1.55" stroke-linejoin="round"></g>
+          </svg>
+          <div class="section-readout" role="status"><span id="section-message"></span><span id="section-values" hidden>面积 <strong class="mono" id="section-area"></strong> mm²　周长 <strong class="mono" id="section-perimeter"></strong> mm</span></div>
+        </section>
+        <div id="feature-view" hidden><span id="stage-label" role="status"></span>
+          <select id="mobile-history" aria-label="选择预览特征"></select>
+          <button id="return-final" type="button" hidden>返回成品</button>
+        </div>
+      </div>
+      <div class="status"><span>拖动旋转 · 滚轮缩放</span>
+        <div class="scale-controls">
+          <button type="button" id="out" aria-label="缩小">−</button><span id="zoom">100%</span>
+          <button type="button" id="in" aria-label="放大">＋</button><button type="button" id="reset">复位</button>
+        </div>
+      </div>
+    </section>
+    <aside>
+      <section id="metric-section"><h2>几何测量</h2><dl id="metrics"></dl></section>
+      <section id="editor" hidden>
+        <h2>编辑参数</h2>
+        <form id="param-form">
+          <fieldset id="param-fields" aria-label="参数值"></fieldset>
+          <div class="edit-actions"><button type="submit" id="build">重建模型</button><button type="button" id="restore">还原初始尺寸</button></div>
+        </form>
+        <p id="feedback" role="status"></p>
+      </section>
+      <section id="param-section"><h2>建模参数</h2><dl id="params" class="mono param"></dl></section>
+      <section id="feature-section"><h2>特征历史</h2><ol id="features" class="mono"></ol></section>
+    </aside>
+  </div>
+  <noscript>请启用 JavaScript 以查看三维模型。</noscript>
+</main>
+<script id="data" type="application/json">__MODEL_DATA__</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+let model = JSON.parse(el("data").textContent);
+const fmt = value => Number(value).toLocaleString("zh-CN", {maximumFractionDigits: 4});
+function measurement(list, label, value, unit = "") {
+  const key = document.createElement("dt");
+  const cell = document.createElement("dd");
+  key.textContent = label;
+  cell.textContent = value;
+  if (unit) {
+    const span = document.createElement("span");
+    span.className = "unit";
+    span.textContent = " " + unit;
+    cell.append(span);
+  }
+  list.append(key, cell);
+}
+el("title").textContent = model.title;
+document.title = model.title + " · CAD API";
+function refreshMetrics(finalVolume = null) {
+  const {bounds, volume, area, solids} = model.metrics;
+  const list = el("metrics");
+  list.replaceChildren();
+  function add(label, value, unit) {
+    const row = model.live ? list.appendChild(document.createElement("div")) : list;
+    measurement(row, label, value, unit);
+  }
+  if (solids) {
+    add("体积", fmt(volume), "mm³");
+    if (finalVolume !== null) {
+      const delta = volume - finalVolume;
+      add("体积差（当前 − 成品）", delta.toLocaleString("zh-CN", {
+        signDisplay: "exceptZero", maximumFractionDigits: 4
+      }), "mm³");
+    }
+  }
+  add(solids ? "表面积" : "草图面积", fmt(area), "mm²");
+  const lengths = bounds[0].map((min, i) => fmt(bounds[1][i] - min));
+  if (model.live) add("外形尺寸 (X × Y × Z)", lengths.join(" × "), "mm");
+  else lengths.forEach((v, i) => add("XYZ"[i] + " 向尺寸", v, "mm"));
+  if (solids) add("实体数", fmt(solids));
+  add("三角面片", fmt(model.triangles.length));
+}
+el("param-section").hidden = model.live || !Object.keys(model.parameters).length;
+if (!model.live) {
+  Object.entries(model.parameters).forEach(([name, value]) => measurement(el("params"), name, fmt(value)));
+}
+model.features.forEach(({id, op}) => {
+  const item = document.createElement("li");
+  const entry = model.live ? document.createElement("button") : item;
+  const kind = document.createElement("span");
+  entry.textContent = id;
+  kind.textContent = op;
+  entry.append(kind);
+  if (model.live) {
+    entry.type = "button";
+    entry.className = "history-step";
+    entry.dataset.feature = id;
+    item.append(entry);
+  }
+  el("features").append(item);
+});
+el("feature-section").hidden = !model.features.length;
+
+// Bring the geometry near the origin before projection. The largest radius
+// bounds the whole part at any orbit angle without depending on its units.
+const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+const subtract = (p, q) => p.map((v, i) => v - q[i]);
+const cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+function prepareGeometry(data) {
+  const bounds = data.metrics.bounds;
+  const center = bounds[0].map((min, i) => (min + bounds[1][i]) / 2);
+  const positions = data.vertices.map(p => p.map((v, i) => v - center[i]));
+  const radius = positions.reduce((r, p) => Math.max(r, Math.hypot(...p)), 0) || 1;
+  const normals = data.triangles.map(([a,b,c]) => {
+    const n = cross(subtract(positions[b], positions[a]), subtract(positions[c], positions[a]));
+    const length = Math.hypot(...n) || 1;
+    return n.map(v => v / length);
+  });
+  return {positions, radius, normals, screenPoints: positions.map(() => [0, 0, 0])};
+}
+let geometry = prepareGeometry(model);
+const canvas = el("model");
+const ctx = canvas.getContext("2d");
+const views = {iso: [-Math.PI/4, Math.asin(1/Math.sqrt(3))], top: [-Math.PI/2, Math.PI/2],
+               front: [-Math.PI/2, 0], right: [0, 0]};
+let [yaw, pitch] = views.iso;
+let zoom = 1, wire = false, frame = 0, image, depth;
+let cuttingPlane = null;
+const planeAxes = {x: [1, 2], y: [0, 2], z: [0, 1]};
+
+// Orthographic triangle rasterization. Interpolated camera-space depth
+// resolves visibility even when triangles overlap or pierce one another.
+function triangle(a, b, c, color, width, height, edgeWidth) {
+  const x0 = a[0], y0 = a[1], x1 = b[0], y1 = b[1], x2 = c[0], y2 = c[1];
+  const dx1 = x1-x0, dy1 = y1-y0, dx2 = x2-x0, dy2 = y2-y0;
+  const determinant = dx1*dy2 - dx2*dy1;
+  if (Math.abs(determinant) < 1e-9) return;
+  const minX = Math.max(0, Math.ceil(Math.min(x0,x1,x2)-0.5));
+  const maxX = Math.min(width-1, Math.floor(Math.max(x0,x1,x2)-0.5));
+  const minY = Math.max(0, Math.ceil(Math.min(y0,y1,y2)-0.5));
+  const maxY = Math.min(height-1, Math.floor(Math.max(y0,y1,y2)-0.5));
+  const uX = dy2/determinant, uY = -dx2/determinant;
+  const vX = -dy1/determinant, vY = dx1/determinant;
+  // Barycentric tolerances proportional to projected edge length yield
+  // nearly constant screen-space line thickness in wire overlay mode.
+  const edge = edgeWidth / Math.abs(determinant);
+  const edgeU = wire ? Math.hypot(dx2,dy2)*edge : 0;
+  const edgeV = wire ? Math.hypot(dx1,dy1)*edge : 0;
+  const edgeW = wire ? Math.hypot(x2-x1,y2-y1)*edge : 0;
+  const dz1 = b[2] - a[2], dz2 = c[2] - a[2];
+  const data = image.data;
+  for (let y = minY; y <= maxY; y++) {
+    let u = (minX+0.5-x0)*uX + (y+0.5-y0)*uY;
+    let v = (minX+0.5-x0)*vX + (y+0.5-y0)*vY;
+    let index = y*width + minX;
+    for (let x = minX; x <= maxX; x++, index++, u += uX, v += vX) {
+      const w = 1-u-v;
+      if (u < -1e-9 || v < -1e-9 || w < -1e-9) continue;
+      const z = a[2] + u*dz1 + v*dz2;
+      if (z <= depth[index]) continue;
+      depth[index] = z;
+      const k = wire && (u < edgeU || v < edgeV || w < edgeW) ? 0.57 : 1;
+      const p = index*4;
+      data[p] = color[0]*k; data[p+1] = color[1]*k;
+      data[p+2] = color[2]*k; data[p+3] = 255;
+    }
+  }
+}
+function drawAxes(right, up, eye) {
+  const axes = el("axes"), size = Math.min(window.devicePixelRatio || 1, 2);
+  axes.width = 88*size; axes.height = 80*size;
+  const pen = axes.getContext("2d");
+  pen.scale(size, size); pen.font = "bold 11px monospace"; pen.textAlign = "center";
+  const colors = ["#a95126", "#367655", "#3c6080"];
+  [0,1,2].sort((a,b) => eye[a]-eye[b]).forEach(i => {
+    const x = 44 + right[i]*26, y = 40 - up[i]*26;
+    pen.strokeStyle = pen.fillStyle = colors[i]; pen.lineWidth = 2;
+    pen.beginPath(); pen.moveTo(44,40); pen.lineTo(x,y); pen.stroke();
+    pen.fillText("XYZ"[i], x+right[i]*8, y-up[i]*8+3);
+  });
+}
+function drawCuttingPlane(right, up, scale, width, height, density) {
+  if (!cuttingPlane) return;
+  const {axis, position} = cuttingPlane;
+  const [lo, hi] = model.metrics.bounds, normal = "xyz".indexOf(axis);
+  if (position < lo[normal] || position > hi[normal]) return;
+  const [u, v] = planeAxes[axis];
+  const center = lo.map((n, i) => (n + hi[i]) / 2);
+  const corners = [[lo[u],lo[v]], [hi[u],lo[v]], [hi[u],hi[v]], [lo[u],hi[v]]];
+  ctx.save();
+  ctx.beginPath();
+  corners.forEach(([a, b], index) => {
+    const p = [0, 0, 0];
+    p[normal] = position; p[u] = a; p[v] = b;
+    const relative = subtract(p, center);
+    const x = width / 2 + scale * dot(relative, right), y = height / 2 - scale * dot(relative, up);
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = "rgba(52,138,125,0.20)"; ctx.fill();
+  ctx.strokeStyle = "#205f53"; ctx.lineWidth = 1.5 * density;
+  ctx.setLineDash([5 * density, 3 * density]); ctx.stroke();
+  ctx.restore();
+}
+function render() {
+  frame = 0;
+  const {positions, radius, normals, screenPoints} = geometry;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  // Bound the software framebuffer on ultra-wide displays and phones.
+  const density = Math.min(Math.max(window.devicePixelRatio || 1, 1.25), 2,
+                           Math.sqrt(1800000/(rect.width*rect.height)));
+  const width = Math.max(1, Math.round(rect.width*density)), height = Math.max(1, Math.round(rect.height*density));
+  if (!image || width !== canvas.width || height !== canvas.height) {
+    canvas.width = width; canvas.height = height;
+    image = ctx.createImageData(width, height);
+    depth = new Float64Array(width*height);
+  }
+  image.data.fill(0); depth.fill(-Infinity);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const right = [-sy,cy,0], up = [-sp*cy,-sp*sy,cp], eye = [cp*cy,cp*sy,sp];
+  const [cornerLow, cornerHigh] = model.metrics.bounds;
+  const fitRadius = cuttingPlane ? Math.max(radius, Math.hypot(...subtract(cornerHigh, cornerLow)) / 2) : radius;
+  const scale = 0.45*Math.min(width,height)*zoom/fitRadius;
+  positions.forEach((v, i) => {
+    const p = screenPoints[i];
+    p[0] = width/2 + scale*dot(v,right); p[1] = height/2 - scale*dot(v,up);
+    p[2] = dot(v,eye);
+  });
+  model.triangles.forEach(([a,b,c], i) => {
+    const n = normals[i], sign = dot(n,eye) < 0 ? -1 : 1;
+    const light = Math.max(0, sign*(-0.37*dot(n,right) + 0.70*dot(n,up) + 0.61*dot(n,eye)));
+    const color = [101+132*light, 64+100*light, 40+65*light];
+    triangle(screenPoints[a], screenPoints[b], screenPoints[c], color, width, height, density*0.52);
+  });
+  ctx.putImageData(image, 0, 0);
+  drawCuttingPlane(right, up, scale, width, height, density);
+  drawAxes(right, up, eye);
+  el("zoom").textContent = Math.round(zoom*100) + "%";
+}
+function invalidate() { if (!frame) frame = requestAnimationFrame(render); }
+function activeView(name) {
+  document.querySelectorAll("[data-view]").forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.view === name)));
+}
+function setView(name) { [yaw,pitch] = views[name]; activeView(name); invalidate(); }
+function rotate(dx, dy) {
+  yaw -= dx;
+  pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch + dy));
+  activeView(null); invalidate();
+}
+function scaleBy(factor) { zoom = Math.min(6, Math.max(0.12, zoom*factor)); invalidate(); }
+function reset() { zoom = 1; setView("iso"); }
+document.querySelectorAll("[data-view]").forEach(btn => btn.onclick = () => setView(btn.dataset.view));
+el("out").onclick = () => scaleBy(1/1.2);
+el("in").onclick = () => scaleBy(1.2);
+el("reset").onclick = reset;
+el("mesh").onclick = () => {
+  wire = !wire; el("mesh").setAttribute("aria-pressed", String(wire)); invalidate();
+};
+let drag = null;
+canvas.addEventListener("pointerdown", e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  drag = [e.clientX, e.clientY];
+  canvas.setPointerCapture(e.pointerId); canvas.focus({preventScroll:true});
+});
+canvas.addEventListener("pointermove", e => {
+  if (!drag || !canvas.hasPointerCapture(e.pointerId)) return;
+  rotate((e.clientX-drag[0])*0.009, (e.clientY-drag[1])*0.009);
+  drag = [e.clientX, e.clientY];
+});
+canvas.addEventListener("lostpointercapture", () => { drag = null; });
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const units = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1;
+  scaleBy(Math.exp(-e.deltaY*units*0.0014));
+}, {passive:false});
+canvas.addEventListener("keydown", e => {
+  const actions = {ArrowLeft: () => rotate(-0.12,0), ArrowRight: () => rotate(0.12,0),
+                   ArrowUp: () => rotate(0,0.12), ArrowDown: () => rotate(0,-0.12),
+                   "+": () => scaleBy(1.2), "=": () => scaleBy(1.2), "-": () => scaleBy(1/1.2), Home: reset};
+  if (Object.hasOwn(actions,e.key)) { e.preventDefault(); actions[e.key](); }
+});
+
+function drawSectionChart(axis, result) {
+  const [u, v] = planeAxes[axis], [lo, hi] = model.metrics.bounds;
+  const width = 302, height = 208, left = 38, top = 24;
+  const span = Math.max((hi[u] - lo[u]) / width, (hi[v] - lo[v]) / height, Number.EPSILON) * 1.12;
+  const mid = (index) => (lo[index] + hi[index]) / 2;
+  const px = value => left + width / 2 + (value - mid(u)) / span;
+  const py = value => top + height / 2 - (value - mid(v)) / span;
+  const grid = el("section-grid"), contours = el("section-contours");
+  grid.replaceChildren(); contours.replaceChildren();
+  function append(parent, name, attributes, label) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    if (label !== undefined) node.textContent = label;
+    parent.append(node);
+  }
+  const textStyle = {"font-family":"Menlo, Consolas, monospace", "font-size":9, fill:"#52675a"};
+  const roughStep = span * 53, magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const fraction = roughStep / magnitude;
+  const step = (fraction < 1.5 ? 1 : fraction < 3.5 ? 2 : fraction < 7.5 ? 5 : 10) * magnitude;
+  for (const [index, extent, horizontal] of [[u, width, true], [v, height, false]]) {
+    const low = mid(index) - extent * span / 2;
+    const first = Math.ceil(low / step);
+    // Use a bounded count even for a very small part placed far from the origin.
+    for (let i = 0; i <= Math.ceil(extent * span / step); i++) {
+      const value = (first + i) * step;
+      if (value > low + extent * span) break;
+      const x = px(value), y = py(value);
+      const line = horizontal ? {x1:x, x2:x, y1:top, y2:top+height} : {x1:left, x2:left+width, y1:y, y2:y};
+      append(grid, "line", {...line, stroke:value === 0 ? "#a2b4a8" : "#dde3da", "stroke-width":1});
+      const label = horizontal ? {x, y:top+height+14, "text-anchor":"middle"} :
+        {x:left-5, y:y+3, "text-anchor":"end"};
+      append(grid, "text", {...textStyle, ...label}, Number(value.toPrecision(5)).toString());
+    }
+  }
+  append(grid, "text", {...textStyle, x:left, y:14}, "XYZ"[v] + " / mm");
+  append(grid, "text", {...textStyle, x:left+width, y:264, "text-anchor":"end"}, "XYZ"[u] + " / mm");
+  for (const region of result?.regions || []) {
+    const d = [region.outer, ...region.holes].map(points =>
+      points.map(([a,b], i) => (i ? "L" : "M") + px(a).toFixed(3) + " " + py(b).toFixed(3)).join(" ") + "Z"
+    ).join(" ");
+    append(contours, "path", {d});
+  }
+}
+
+function enableEditor() {
+  const initial = model.parameters;
+  const sourceModel = model.source_model;
+  const embedded = Boolean(model.embedded && sourceModel && window.parent !== window);
+  function notifyStudio(message) {
+    if (embedded) window.parent.postMessage(message, new URL(document.baseURI).origin);
+  }
+  const inputs = new Map();
+  const feedback = el("feedback");
+  const steps = [...el("features").querySelectorAll(".history-step")];
+  const finalId = model.features.at(-1).id;
+  const finalKind = model.metrics.solids ? "成品" : "草图";
+  let finished = model, finishedGeometry = geometry, activeId = finalId;
+  let pending = false;
+  document.body.classList.add("live");
+  if (embedded) {
+    document.body.classList.add("embedded");
+    document.querySelector(".view-actions").append(el("download"));
+    new ResizeObserver(() => notifyStudio({
+      type: "cad-layout", height: Math.ceil(document.querySelector("main").getBoundingClientRect().height)
+    })).observe(document.querySelector("main"));
+  }
+  document.querySelector(".drawing").append(el("metric-section"));
+  el("mode").textContent = "参数化建模";
+  el("editor").hidden = false;
+  el("download").hidden = false;
+  el("feature-view").hidden = false;
+  for (const step of steps) {
+    const id = step.dataset.feature;
+    step.onclick = () => selectFeature(id);
+    el("mobile-history").add(new Option(id === finalId ? finalKind + " · " + id : id, id));
+  }
+  el("mobile-history").onchange = event => selectFeature(event.target.value);
+  el("return-final").onclick = () => selectFeature(finalId);
+  for (const [name, value] of Object.entries(initial)) {
+    const row = document.createElement("div");
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    row.className = "param-row";
+    input.type = "number";
+    input.step = "any";
+    if (model.parameter_limits && Object.hasOwn(model.parameter_limits, name)) {
+      const limits = model.parameter_limits[name];
+      input.min = limits.min;
+      input.max = limits.max;
+      input.step = limits.step;
+      input.title = "阵列总数（含原件），可输入 " + limits.min + " 至 " + limits.max + " 之间的整数";
+    }
+    input.required = true;
+    input.id = "param-" + inputs.size;
+    input.dataset.parameter = name;
+    input.value = String(value);
+    label.htmlFor = input.id;
+    label.textContent = name;
+    inputs.set(name, input);
+    row.append(label, input);
+    el("param-fields").append(row);
+  }
+  function changedFrom(parameters) {
+    return [...inputs].some(([name, input]) => input.valueAsNumber !== parameters[name]);
+  }
+  function syncControls() {
+    const dirty = changedFrom(finished.parameters);
+    el("param-fields").disabled = pending;
+    el("build").disabled = pending || !dirty;
+    el("restore").disabled = pending || (!changedFrom(initial) && !dirty);
+    const solid = finished.metrics.solids > 0;
+    el("download").disabled = pending || dirty || activeId !== finalId || !solid;
+    el("download").title = !solid ? "先将草图拉伸或旋转成实体，再导出 ZIP；草图可下载为 JSON。" :
+      activeId !== finalId ? "返回成品后可导出 ZIP" : "";
+    el("return-final").disabled = pending;
+    el("mobile-history").disabled = pending || dirty;
+    for (const step of steps) step.disabled = pending || dirty;
+    notifyStudio({type: "cad-editor-state", dirty, pending});
+  }
+  function status(text, error = false) {
+    feedback.textContent = text;
+    feedback.classList.toggle("error", error);
+  }
+  function fill(parameters) {
+    for (const [name, input] of inputs) input.value = String(parameters[name]);
+    syncControls();
+  }
+  async function post(path, body) {
+    const response = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(embedded ? {...body, model: sourceModel} : body)});
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.error || "服务返回 HTTP " + response.status);
+    }
+    return response;
+  }
+  let sectionOpen = false, axis = "z", revision = 0, timer = 0, inFlight = false;
+  let sectionResult = null, exportingSection = false;
+  const toggle = el("section-toggle"), coordinate = el("section-position"), slider = el("section-slider");
+  const planeButtons = [...document.querySelectorAll("[data-plane]")];
+  toggle.hidden = false;
+  function sectionMessage(message, error = false) {
+    el("section-message").textContent = message;
+    el("section-message").classList.toggle("error", error);
+  }
+  function range() {
+    const normal = "xyz".indexOf(axis);
+    return model.metrics.bounds.map(point => point[normal]);
+  }
+  function configureRange(keepPosition) {
+    const [low, high] = range();
+    el("section-min").textContent = fmt(low); el("section-max").textContent = fmt(high);
+    if (!keepPosition || !Number.isFinite(coordinate.valueAsNumber) ||
+        coordinate.valueAsNumber < low || coordinate.valueAsNumber > high) {
+      coordinate.value = Number(((low + high) / 2).toPrecision(12));
+    }
+  }
+  function sectionBody() {
+    return {target: activeId, overrides: finished.parameters, axis, position: coordinate.valueAsNumber};
+  }
+  async function fetchSection() {
+    if (inFlight || timer || !sectionOpen || !cuttingPlane) return;
+    const ticket = revision;
+    inFlight = true;
+    try {
+      const response = await post("/api/section", sectionBody());
+      const data = await response.json();
+      if (ticket !== revision) return;
+      sectionResult = data;
+      drawSectionChart(axis, data);
+      el("section-area").textContent = fmt(data.area);
+      el("section-perimeter").textContent = fmt(data.perimeter);
+      el("section-values").hidden = false;
+      el("save-section").disabled = !data.regions.length || exportingSection;
+      sectionMessage(data.regions.length ? "" : "此处无材料截面");
+    } catch (error) {
+      if (ticket === revision) sectionMessage("剖面计算失败：" + error.message, true);
+    } finally {
+      inFlight = false;
+      if (ticket !== revision) fetchSection();
+    }
+  }
+  function refreshSection(delay = 0) {
+    revision++;
+    clearTimeout(timer); timer = 0;
+    cuttingPlane = null; sectionResult = null;
+    el("section-values").hidden = true; el("save-section").disabled = true;
+    invalidate();
+    if (!sectionOpen) return;
+    const position = coordinate.valueAsNumber, [low, high] = range();
+    const [u, v] = planeAxes[axis];
+    el("section-caption").textContent = "XYZ"[u] + "–" + "XYZ"[v] + " 剖面";
+    drawSectionChart(axis, null);
+    if (!Number.isFinite(position)) { sectionMessage("请输入有效的剖切坐标。"); return; }
+    slider.value = high > low ? (position - low) / (high - low) * 1000 : 0;
+    slider.setAttribute("aria-valuetext", coordinate.value + " 毫米");
+    cuttingPlane = {axis, position};
+    sectionMessage("正在计算剖面…");
+    timer = setTimeout(() => { timer = 0; fetchSection(); }, delay);
+  }
+  function setSectionOpen(open) {
+    sectionOpen = open;
+    toggle.setAttribute("aria-pressed", String(open));
+    document.body.classList.toggle("inspecting", open);
+    el("section-board").hidden = el("section-controls").hidden = !open;
+    if (open) configureRange(true);
+    refreshSection();
+  }
+  toggle.onclick = () => setSectionOpen(!sectionOpen);
+  for (const button of planeButtons) button.onclick = () => {
+    if (button.dataset.plane === axis) return;
+    axis = button.dataset.plane;
+    planeButtons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+    configureRange(false);
+    refreshSection();
+  };
+  coordinate.oninput = () => refreshSection(160);
+  slider.oninput = () => {
+    const [low, high] = range();
+    coordinate.value = Number((low + slider.valueAsNumber / 1000 * (high - low)).toPrecision(9));
+    refreshSection(160);
+  };
+  el("save-section").onclick = async () => {
+    if (el("save-section").disabled || !sectionResult) return;
+    const ticket = revision;
+    const filename = finished.title + "-" + activeId + "-" + axis.toUpperCase() + coordinate.value + ".svg";
+    exportingSection = true;
+    el("save-section").disabled = true;
+    try {
+      const response = await post("/api/section.svg", sectionBody());
+      const blob = await response.blob();
+      if (ticket !== revision || !document.documentElement.isConnected) return;
+      const url = URL.createObjectURL(blob), link = document.createElement("a");
+      link.href = url; link.download = filename;
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (error) {
+      if (ticket === revision) sectionMessage("导出失败：" + error.message, true);
+    } finally {
+      exportingSection = false;
+      el("save-section").disabled = !sectionResult?.regions.length;
+    }
+  };
+  function showFeature(data, nextGeometry, target) {
+    model = data;
+    geometry = nextGeometry;
+    activeId = target;
+    toggle.disabled = !data.metrics.solids;
+    toggle.title = toggle.disabled ? "请选择实体特征以分析剖面" : "测量当前实体的平面截面";
+    if (sectionOpen) {
+      if (toggle.disabled) setSectionOpen(false);
+      else { configureRange(true); refreshSection(); }
+    }
+    const isFinal = target === finalId;
+    const kind = data.metrics.solids ? (isFinal ? "成品" : "中间实体") : "草图";
+    el("stage-label").textContent = kind + " · " + target;
+    el("return-final").hidden = isFinal;
+    el("return-final").textContent = "返回" + finalKind;
+    el("mobile-history").value = target;
+    for (const step of steps) {
+      if (step.dataset.feature === target) step.setAttribute("aria-current", "step");
+      else step.removeAttribute("aria-current");
+    }
+    refreshMetrics(isFinal || !finished.metrics.solids ? null : finished.metrics.volume);
+    invalidate();
+  }
+  async function selectFeature(target) {
+    if (pending || activeId === target) return;
+    if (target === finalId) {
+      showFeature(finished, finishedGeometry, finalId);
+      syncControls();
+      status(changedFrom(finished.parameters) ? "参数已修改，点击重建以更新模型。" : "");
+      return;
+    }
+    if (changedFrom(finished.parameters)) return;
+    pending = true;
+    syncControls();
+    status("正在读取特征…");
+    try {
+      const response = await post("/api/feature", {target, overrides: finished.parameters});
+      const result = await response.json();
+      showFeature(result, prepareGeometry(result), target);
+      status("");
+    } catch (error) {
+      el("mobile-history").value = activeId;
+      status("读取特征失败：" + error.message, true);
+    } finally {
+      pending = false;
+      syncControls();
+    }
+  }
+  async function rebuild(parameters) {
+    if (pending) return;
+    pending = true;
+    syncControls();
+    status("正在重建…");
+    try {
+      const response = await post("/api/rebuild", {overrides: parameters});
+      const result = await response.json();
+      const nextGeometry = prepareGeometry(result);
+      const solid = result.metrics.solids > 0;
+      const delta = solid ? result.metrics.volume - finished.metrics.volume :
+        result.metrics.area - finished.metrics.area;
+      finished = result;
+      finishedGeometry = nextGeometry;
+      showFeature(finished, finishedGeometry, finalId);
+      fill(result.parameters);
+      notifyStudio({type: "cad-document", model: {...sourceModel, parameters: result.parameters}});
+      const change = Math.abs(delta) >= 0.00005 ?
+        (solid ? "，体积" : "，面积") + (delta > 0 ? "增加 " : "减少 ") +
+        fmt(Math.abs(delta)) + (solid ? " mm³" : " mm²") : "";
+      status("已重建" + change + "。");
+    } catch (error) {
+      status("重建失败：" + error.message, true);
+    } finally {
+      pending = false;
+      syncControls();
+    }
+  }
+  el("param-form").addEventListener("input", () => {
+    status(changedFrom(finished.parameters) ? "参数已修改，点击重建以更新模型。" : "");
+    syncControls();
+  });
+  el("param-form").onsubmit = event => {
+    event.preventDefault();
+    if (!el("build").disabled && el("param-form").reportValidity()) {
+      rebuild(Object.fromEntries([...inputs].map(([name, input]) => [name, input.valueAsNumber])));
+    }
+  };
+  el("restore").onclick = () => {
+    fill(initial);
+    if (changedFrom(finished.parameters)) rebuild(initial);
+    else status("已还原初始尺寸。");
+  };
+  el("download").onclick = async () => {
+    if (el("download").disabled) return;
+    pending = true;
+    syncControls();
+    status("正在生成 ZIP…");
+    try {
+      const response = await post("/api/export", {overrides: finished.parameters});
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = finished.title + ".zip";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      status("已开始下载。");
+    } catch (error) {
+      status("导出失败：" + error.message, true);
+    } finally {
+      pending = false;
+      syncControls();
+    }
+  };
+  if (inputs.size === 0) {
+    el("param-form").hidden = true;
+    status("此模型使用固定尺寸。");
+  }
+  showFeature(finished, finishedGeometry, finalId);
+  syncControls();
+}
+if (model.live) enableEditor();
+else refreshMetrics();
+new ResizeObserver(invalidate).observe(canvas);
+invalidate();
+</script>
+</body>
+</html>

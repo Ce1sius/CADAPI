@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "name": "双沉孔定位板",
+  "parameters": {
+    "plate_thickness": 12,
+    "bore_diameter": 8,
+    "seat_diameter": 16,
+    "seat_depth": 4,
+    "left_x": -24,
+    "right_x": 24
+  },
+  "features": [
+    {
+      "id": "板坯",
+      "op": "box",
+      "args": {
+        "width": 80,
+        "depth": 50,
+        "height": "plate_thickness"
+      },
+      "inputs": []
+    },
+    {
+      "id": "圆角板坯",
+      "op": "fillet",
+      "args": {
+        "radius": 4,
+        "edges": {
+          "parallel": "z"
+        }
+      },
+      "inputs": [
+        "板坯"
+      ]
+    },
+    {
+      "id": "左通孔",
+      "op": "hole",
+      "args": {
+        "diameter": "bore_diameter",
+        "x": "left_x",
+        "y": 0,
+        "depth": null
+      },
+      "inputs": [
+        "圆角板坯"
+      ]
+    },
+    {
+      "id": "左沉孔",
+      "op": "hole",
+      "args": {
+        "diameter": "seat_diameter",
+        "x": "left_x",
+        "y": 0,
+        "depth": "seat_depth"
+      },
+      "inputs": [
+        "左通孔"
+      ]
+    },
+    {
+      "id": "右通孔",
+      "op": "hole",
+      "args": {
+        "diameter": "bore_diameter",
+        "x": "right_x",
+        "y": 0,
+        "depth": null
+      },
+      "inputs": [
+        "左沉孔"
+      ]
+    },
+    {
+      "id": "右沉孔",
+      "op": "hole",
+      "args": {
+        "diameter": "seat_diameter",
+        "x": "right_x",
+        "y": 0,
+        "depth": "seat_depth"
+      },
+      "inputs": [
+        "右通孔"
+      ]
+    }
+  ]
+}

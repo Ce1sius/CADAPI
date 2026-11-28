@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "name": "直线阵列通风格栅",
+  "parameters": {
+    "slot_count": 6,
+    "pitch": 12,
+    "thickness": 4,
+    "slot_width": 6
+  },
+  "features": [
+    {
+      "id": "板坯单元",
+      "op": "box",
+      "args": {
+        "width": "pitch",
+        "depth": 38,
+        "height": "thickness"
+      },
+      "inputs": []
+    },
+    {
+      "id": "板坯拼接",
+      "op": "linear_pattern",
+      "args": {
+        "count": "slot_count",
+        "dx": "pitch",
+        "dy": 0,
+        "dz": 0
+      },
+      "inputs": [
+        "板坯单元"
+      ]
+    },
+    {
+      "id": "外框圆角",
+      "op": "fillet",
+      "args": {
+        "radius": 3,
+        "edges": {
+          "parallel": "z"
+        }
+      },
+      "inputs": [
+        "板坯拼接"
+      ]
+    },
+    {
+      "id": "槽刀毛坯",
+      "op": "box",
+      "args": {
+        "width": "slot_width",
+        "depth": 26,
+        "height": "thickness"
+      },
+      "inputs": []
+    },
+    {
+      "id": "圆角槽刀",
+      "op": "fillet",
+      "args": {
+        "radius": 2,
+        "edges": {
+          "parallel": "z"
+        }
+      },
+      "inputs": [
+        "槽刀毛坯"
+      ]
+    },
+    {
+      "id": "槽刀阵列",
+      "op": "linear_pattern",
+      "args": {
+        "count": "slot_count",
+        "dx": "pitch",
+        "dy": 0,
+        "dz": 0
+      },
+      "inputs": [
+        "圆角槽刀"
+      ]
+    },
+    {
+      "id": "通风格栅",
+      "op": "cut",
+      "args": {},
+      "inputs": [
+        "外框圆角",
+        "槽刀阵列"
+      ]
+    }
+  ]
+}

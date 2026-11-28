@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>CAD API · 建模工作台</title>
+<style>
+:root{--ink:#202d26;--muted:#526257;--edge:#b4beb3;--surface:#f6f7f1;--deep:#21362c;--paper:#fff;--orange:#f5a36b;--warn:#9c3826}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--ink);font:14px/1.5 "PingFang SC","Microsoft YaHei","Atkinson Hyperlegible Next",sans-serif}
+button,select,textarea,input{font:inherit}
+button,select{min-height:36px;border:1px solid var(--edge);border-radius:3px;background:#fff;color:inherit;padding:6px 12px;cursor:pointer}
+button:hover,select:hover{background:#e9eee6;border-color:#7a8d7c}
+button:disabled,select:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #bb5b25;outline-offset:2px}
+[hidden]{display:none!important}
+header{padding:12px clamp(16px,3vw,48px);background:var(--deep);color:#f3f7ee;display:flex;align-items:center;justify-content:space-between;gap:10px 24px}
+.identity,.file-actions,.model-actions,.example-control,.source-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.identity{gap:14px}
+.brand{font:700 20px/1.2 "IBM Plex Mono",Menlo,Consolas,monospace;letter-spacing:-.06em;display:inline-flex;gap:8px;align-items:center;white-space:nowrap}
+.brand::before{content:"";width:11px;height:18px;border:2px solid var(--orange);border-left-width:5px;transform:skewY(-24deg)}
+.ident-label{font-size:13px;border-left:1px solid #63796a;padding-left:14px;color:#e5ece2;white-space:nowrap}
+.file-actions button{background:transparent;color:inherit;border-color:#678372}
+.file-actions button:hover{background:#385241}
+main{max-width:1770px;margin:auto;padding:clamp(17px,2.5vw,38px) clamp(14px,3vw,48px) 20px}
+.titlebar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:clamp(26px,3vw,42px);line-height:1.18;letter-spacing:-.045em;margin:0;overflow-wrap:anywhere}
+.model-actions{justify-content:flex-end}
+.edit-history{display:inline-flex}
+.edit-history button:first-child{border-radius:3px 0 0 3px}
+.edit-history button:last-child{border-radius:0 3px 3px 0;margin-left:-1px}
+.example-control{gap:6px;font-size:12px;color:var(--muted)}
+select{max-width:min(100%,220px);font-size:14px;color:var(--ink)}
+#open-source{border-color:#829889}
+#feedback,#source-error{margin:0 0 12px;color:var(--muted);overflow-wrap:anywhere}
+#feedback:empty,#source-error:empty{display:none}
+.error{color:var(--warn)!important}
+#surface{background:#edf0e9;border:1px solid var(--edge);min-height:180px}
+iframe{display:block;width:100%;height:620px;border:0}
+dialog{width:min(900px,calc(100vw - 28px));max-height:92dvh;border:1px solid #819682;border-radius:4px;padding:0;background:var(--surface);color:var(--ink);box-shadow:0 18px 90px #17251e45}
+dialog::backdrop{background:#10201965}
+.source-head,.source-foot{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;padding:15px 20px}
+.source-head{border-bottom:1px solid var(--edge)}
+.source-head h2{margin:0;font-size:19px;letter-spacing:-.02em}
+.source-body{padding:12px 20px 0}
+#source-error{color:var(--warn)}
+textarea{display:block;padding:14px;width:100%;height:min(49dvh,540px);min-height:160px;resize:vertical;background:#18251e;color:#ebf0e8;border:1px solid #314c3b;border-radius:2px;font:13px/1.55 "IBM Plex Mono",Menlo,Consolas,monospace;tab-size:2}
+#draft-state{font-size:12px;color:var(--muted)}
+.primary{background:var(--deep);border-color:var(--deep);color:white}
+.primary:hover{background:#34513e}
+#part-panel{width:min(680px,calc(100vw - 28px))}
+#part-panel[data-mode=append]{width:min(420px,calc(100vw - 28px))}
+#part-fields{border:0;margin:0;padding:18px 20px;min-inline-size:0}
+.part-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:20px}
+.part-inputs{display:grid;gap:12px}
+.part-field{display:grid;gap:4px;min-width:0;font-size:13px;color:var(--muted)}
+.part-field input,.part-field select{width:100%;max-width:none;min-width:0;min-height:38px;background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:3px;padding:6px 9px}
+.with-unit{display:flex;align-items:center;background:var(--paper);border:1px solid var(--edge);border-radius:3px}
+.with-unit input{border:0;flex:1;width:0;font-variant-numeric:tabular-nums}
+.with-unit span{padding:0 9px;color:var(--muted);font-size:12px}
+.part-field small{font-size:12px}
+.part-dims{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sketch-card{margin:0;border:1px solid var(--edge);background:#ecf1e9}
+.sketch-card figcaption{padding:7px 10px;font:12px/1.5 "IBM Plex Mono",Menlo,monospace;color:var(--muted);border-bottom:1px solid #c0cabb}
+.sketch-card canvas{display:block;width:100%;height:auto}
+#part-panel[data-mode=append] .part-details{grid-template-columns:1fr}
+#part-context{margin:0 0 12px;color:var(--muted);overflow-wrap:anywhere}
+#part-error{color:var(--warn);margin:0 20px 12px;overflow-wrap:anywhere}
+#part-error:empty{display:none}
+#part-panel .source-foot{justify-content:flex-end;border-top:1px solid var(--edge)}
+#hole-panel{width:min(780px,calc(100vw - 24px))}
+#hole-fields{border:0;margin:0;padding:18px 20px;min-inline-size:0;display:grid;grid-template-columns:minmax(210px,.8fr) minmax(0,1.2fr);gap:20px;align-items:start}
+#hole-plan-card{margin:0;border:1px solid var(--edge);background:#eaf0e7}
+#hole-plan-card figcaption,#hole-top{display:block;padding:7px 10px;color:var(--muted);font-size:12px}
+#hole-plan-card figcaption{border-bottom:1px solid var(--edge)}
+#hole-top{border-top:1px solid var(--edge);font-variant-numeric:tabular-nums}
+#hole-plan{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}
+#previous-center{min-height:28px;justify-self:start;font-size:12px;padding:3px 8px}
+#hole-panel .source-foot{border-top:1px solid var(--edge);justify-content:space-between}
+#hole-context{color:var(--muted);overflow-wrap:anywhere;font-size:12px}
+#hole-error{color:var(--warn);margin:0 20px 12px;overflow-wrap:anywhere}
+#hole-error:empty{display:none}
+@media(max-width:620px){#hole-fields{grid-template-columns:minmax(0,1fr);gap:12px;padding:12px}#hole-plan-card{width:100%;max-width:300px;justify-self:center}#hole-fields .part-inputs{gap:8px}}
+@media(max-width:530px){.part-details{grid-template-columns:1fr}.sketch-card{display:none}#part-fields{padding:14px 12px}}
+@media(max-width:750px){
+  header{gap:8px;flex-wrap:wrap}.identity{gap:8px}.ident-label{padding-left:8px}
+  .file-actions{gap:4px}.file-actions button{font-size:12px;min-height:32px;padding:4px 7px}
+  main{padding:16px 10px}.titlebar{align-items:flex-start;margin-bottom:10px}
+  .model-actions{justify-content:flex-start;gap:6px}.model-actions button,select{padding:5px 7px;font-size:13px}
+  .source-head,.source-foot{padding:12px}.source-body{padding:8px 12px 0}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="identity"><span class="brand">CAD API</span><span class="ident-label">建模工作台 · mm</span></div>
+ <div class="file-actions"><button id="new-model" type="button">新建模型</button><button id="import-model" type="button">导入 JSON</button><input id="local-file" type="file" accept=".json,application/json" hidden></div>
+</header>
+<main>
+ <div class="titlebar">
+  <h1 id="model-name">建模工作台</h1>
+  <div class="model-actions">
+   <div class="edit-history" role="group" aria-label="编辑历史">
+    <button id="undo" type="button" disabled title="撤销（Ctrl / ⌘ Z）">撤销</button>
+    <button id="redo" type="button" disabled title="重做（Ctrl / ⌘ Shift Z）">重做</button>
+   </div>
+   <label class="example-control">示例库<select id="example-list" disabled><option value="">选择零件…</option></select></label>
+   <button id="extrude-sketch" type="button" class="primary" hidden>拉伸草图</button>
+   <button id="add-hole" type="button" class="primary" hidden>打孔</button>
+   <button id="open-source" type="button" disabled>编辑源码</button>
+   <button id="save-model" type="button" disabled>下载 JSON</button>
+  </div>
+ </div>
+ <p id="feedback" role="status">正在打开工作台…</p>
+ <section id="surface" aria-label="模型视图与参数"></section>
+</main>
+<dialog id="part-panel" aria-labelledby="part-title">
+ <form id="part-form">
+  <div class="source-head"><h2 id="part-title">新建模型</h2><button id="close-part" type="button">取消</button></div>
+  <fieldset id="part-fields" aria-labelledby="part-title">
+   <p id="part-context" hidden></p>
+   <div class="part-details">
+    <div class="part-inputs">
+     <label class="part-field" data-new>模型名称<input id="part-name" type="text" required value="新建零件"></label>
+     <label class="part-field" data-new>草图轮廓<select id="part-profile"><option value="rectangle">矩形</option><option value="circle">圆形</option></select></label>
+     <div class="part-dims" id="part-plan-dims">
+      <label class="part-field" id="part-width-field">X 向宽度<span class="with-unit"><input id="part-width" type="number" required step="any" value="48"><span>mm</span></span></label>
+      <label class="part-field" id="part-depth-field">Y 向长度<span class="with-unit"><input id="part-depth" type="number" required step="any" value="32"><span>mm</span></span></label>
+      <label class="part-field" id="part-radius-field" hidden>半径<span class="with-unit"><input id="part-radius" type="number" required step="any" value="12"><span>mm</span></span></label>
+     </div>
+     <label class="part-field" data-new>建模方式<select id="part-result"><option value="solid">拉伸成实体</option><option value="sketch">仅创建草图</option></select></label>
+     <label class="part-field" id="part-height-field">Z 向拉伸高度<span class="with-unit"><input id="part-height" type="number" required step="any" value="8" aria-describedby="height-direction"><span>mm</span></span><small id="height-direction">负值沿 −Z 方向拉伸。</small></label>
+    </div>
+    <figure class="sketch-card" data-new><figcaption>XY 平面 · 草图俯视</figcaption><canvas id="part-plan" width="540" height="400" aria-hidden="true"></canvas></figure>
+   </div>
+  </fieldset>
+  <p id="part-error" role="alert"></p>
+  <div class="source-foot"><button id="build-part" class="primary" type="submit">创建实体</button></div>
+ </form>
+</dialog>
+<dialog id="hole-panel" aria-labelledby="hole-title">
+ <form id="hole-form">
+  <div class="source-head"><h2 id="hole-title">打孔</h2><button id="close-hole" type="button">取消</button></div>
+  <fieldset id="hole-fields" aria-labelledby="hole-title">
+   <div class="part-inputs">
+    <div class="part-dims">
+     <label class="part-field">孔心 X<span class="with-unit"><input id="hole-x" type="number" step="any" required><span>mm</span></span></label>
+     <label class="part-field">孔心 Y<span class="with-unit"><input id="hole-y" type="number" step="any" required><span>mm</span></span></label>
+    </div>
+    <button type="button" id="previous-center" hidden>沿用上一孔心</button>
+    <label class="part-field">孔径 Ø<span class="with-unit"><input id="hole-diameter" type="number" step="any" required><span>mm</span></span></label>
+    <label class="part-field">孔类型<select id="hole-mode"><option value="through">通孔 · 贯穿实体</option><option value="blind">盲孔 · 指定深度</option></select></label>
+    <label id="hole-depth-field" class="part-field" hidden>盲孔深度<span class="with-unit"><input id="hole-depth" type="number" step="any" required disabled><span>mm</span></span></label>
+   </div>
+   <figure id="hole-plan-card">
+    <figcaption>XY 俯视图 · 点击设置孔心</figcaption>
+    <canvas id="hole-plan" width="640" height="460" role="img" aria-label="零件俯视投影和孔心位置，可在孔心 X 和 Y 输入框中精确定位"></canvas>
+    <span id="hole-top" role="status"></span>
+   </figure>
+  </fieldset>
+  <p id="hole-error" role="alert"></p>
+  <div class="source-foot"><span id="hole-context"></span><button class="primary" type="submit" id="build-hole">应用打孔</button></div>
+ </form>
+</dialog>
+<dialog id="source-panel" aria-labelledby="source-title">
+ <div class="source-head"><h2 id="source-title">模型源码</h2><button id="close-source" type="button">关闭</button></div>
+ <div class="source-body"><p id="source-error" role="alert"></p><textarea id="source-text" aria-label="模型 JSON 源码" wrap="off" autocapitalize="off" spellcheck="false"></textarea></div>
+ <div class="source-foot"><span id="draft-state" role="status"></span><div class="source-actions"><button id="reset-source" type="button">恢复已应用源码</button><button class="primary" id="apply-source" type="button">应用并重建</button></div></div>
+</dialog>
+<script src="/studio-history.js"></script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const storageKey = "cadapi.studio.session.v1";
+const edits = new ModelHistory();
+const examples = new Map();
+const format = doc => JSON.stringify(doc, null, 2);
+const source = el("source-text");
+const dialog = el("source-panel");
+const partPanel = el("part-panel");
+const partForm = el("part-form");
+let current = null, canonical = "", frame = null, busy = false;
+let paramDirty = false, editorPending = false, modified = false;
+let saveTimer;
+let holePlan = null, holeRequest = null;
+let linkedHoleCenter = null;
+function dirtySource() { return current !== null && source.value !== canonical; }
+function report(message, error = false) {
+  el("feedback").textContent = message;
+  el("feedback").classList.toggle("error", error);
+}
+function finalSketch(doc) {
+  if (!doc) return null;
+  const byId = new Map(doc.features.map(feature => [feature.id,feature]));
+  const last = doc.features.at(-1);
+  let base = last;
+  while (base && (base.op === "translate" || base.op === "rotate")) base = byId.get(base.inputs[0]);
+  return base && ["rectangle","circle","polygon"].includes(base.op) ? last : null;
+}
+function sync() {
+  const historyLocked = !current || busy || editorPending || paramDirty || dirtySource();
+  el("undo").disabled = historyLocked || !edits.undo.length;
+  el("redo").disabled = historyLocked || !edits.redo.length;
+  for (const id of ["new-model","import-model"]) el(id).disabled = busy || editorPending;
+  el("example-list").disabled = busy || editorPending || !examples.size;
+  el("open-source").disabled = !current || busy || editorPending || paramDirty;
+  el("save-model").disabled = !current || busy || editorPending || paramDirty || dirtySource();
+  el("extrude-sketch").hidden = !finalSketch(current);
+  el("extrude-sketch").disabled = busy || editorPending || paramDirty || dirtySource();
+  el("part-fields").disabled = el("close-part").disabled = el("build-part").disabled = busy;
+  el("add-hole").hidden = !current || Boolean(finalSketch(current));
+  el("add-hole").disabled = busy || editorPending || paramDirty || dirtySource();
+  el("hole-fields").disabled = el("build-hole").disabled = busy || !holePlan;
+  el("close-hole").disabled = busy;
+  el("open-source").textContent = dirtySource() ? "编辑源码 · 有草稿" : "编辑源码";
+  el("apply-source").disabled = busy || !dirtySource();
+  el("reset-source").disabled = busy || !dirtySource();
+  el("close-source").disabled = busy;
+  source.readOnly = busy;
+  el("draft-state").textContent = busy ? "正在构建…" : dirtySource() ? "草稿尚未应用" : "与当前模型一致";
+  if (frame) frame.inert = busy || dirtySource();
+}
+function remember() {
+  clearTimeout(saveTimer);
+  if (!current) return;
+  const state = {model:current, draft:dirtySource() ? source.value : null, modified};
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify({...state, edits:edits.sessionState(modified)}));
+  } catch {
+    try { sessionStorage.setItem(storageKey, JSON.stringify(state)); }
+    catch { /* Storage may be disabled. File downloads still work. */ }
+  }
+}
+window.addEventListener("pagehide", remember);
+function confirmReplace() {
+  return !(dirtySource() || paramDirty || modified) ||
+    window.confirm("切换模型会替换当前修改。继续切换吗？");
+}
+function parseSource(text) {
+  try { return JSON.parse(text); } catch (error) { throw new Error("JSON 语法错误：" + error.message); }
+}
+async function openText(text, {isModified=false, draft=null, historyMode="reset", savedEdits=null}={}) {
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+  const doc = parseSource(text);
+  // Send the original text so duplicate keys are also checked by the server.
+  const response = await fetch("/api/open", {method:"POST", headers:{"Content-Type":"application/json"},
+    body:'{"model":' + text + '}'});
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw new Error(detail.error || "打开模型失败（HTTP " + response.status + "）");
+  }
+  const html = await response.text();
+  // A fresh frame isolates late messages from the previously displayed part.
+  const next = document.createElement("iframe");
+  next.addEventListener("load", () => next.contentDocument?.addEventListener("keydown", historyShortcut));
+  next.id = "viewer"; next.title = doc.name + " 三维模型"; next.srcdoc = html;
+  const formatted = format(doc);
+  if (historyMode === "edit") {
+    isModified = formatted === canonical ? modified : !edits.wasSaved(doc);
+    if (current && formatted !== canonical) edits.record(current, modified);
+  } else if (historyMode === "undo" || historyMode === "redo") {
+    edits.move(historyMode, current, modified);
+  } else {
+    edits.reset(savedEdits, isModified ? null : doc);
+  }
+  el("surface").replaceChildren(next); frame = next;
+  current = doc; canonical = formatted; source.value = draft ?? canonical;
+  modified = isModified; paramDirty = false; editorPending = false;
+  el("model-name").textContent = doc.name;
+  document.title = doc.name + " · CAD API 工作台";
+  el("source-error").textContent = "";
+  remember();
+}
+async function runOpen(read, options={}, errorOutput=null) {
+  if (busy) return false;
+  busy = true; sync();
+  if (errorOutput) errorOutput.textContent = "";
+  report("正在构建模型…");
+  try {
+    await openText(await read(), options);
+    if (dialog.open) dialog.close();
+    report(dirtySource() ? "已恢复本标签页的模型和源码草稿。" : "");
+    return true;
+  } catch (error) {
+    const message = String(error.message || error);
+    if (errorOutput) {
+      errorOutput.textContent = message;
+      report("");
+    } else { report(message, true); }
+    return false;
+  } finally { busy = false; sync(); }
+}
+window.addEventListener("message", event => {
+  if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
+  const data = event.data;
+  if (!data || typeof data !== "object") return;
+  if (data.type === "cad-layout" && Number.isFinite(data.height) && data.height > 0) {
+    frame.style.height = Math.ceil(data.height) + "px";
+  } else if (data.type === "cad-editor-state") {
+    paramDirty = Boolean(data.dirty); editorPending = Boolean(data.pending); sync();
+  } else if (data.type === "cad-document" && data.model?.version === 1) {
+    const hadDraft = dirtySource();
+    const formatted = format(data.model);
+    if (formatted === canonical) return;
+    const isModified = !edits.wasSaved(data.model);
+    edits.record(current, modified);
+    current = data.model; canonical = formatted; modified = isModified;
+    if (!hadDraft) source.value = canonical;
+    remember(); sync();
+  }
+});
+async function navigateHistory(direction) {
+  if (el(direction).disabled) return;
+  const entry = edits[direction].at(-1);
+  if (await runOpen(() => entry.text, {historyMode:direction, isModified:entry.modified})) {
+    report(direction === "undo" ? "已撤销上一步修改。" : "已重做上一步修改。");
+  }
+}
+el("undo").onclick = () => navigateHistory("undo");
+el("redo").onclick = () => navigateHistory("redo");
+function historyShortcut(event) {
+  if (event.isComposing || event.defaultPrevented || !(event.ctrlKey || event.metaKey) ||
+      event.altKey || document.querySelector("dialog[open]") ||
+      event.target.closest?.("input,textarea,select,[contenteditable]")) return;
+  const key = event.key.toLowerCase();
+  if (key !== "z" && !(key === "y" && !event.shiftKey)) return;
+  const direction = key === "y" || event.shiftKey ? "redo" : "undo";
+  if (el(direction).disabled) return;
+  event.preventDefault();
+  navigateHistory(direction);
+}
+window.addEventListener("keydown", historyShortcut);
+el("example-list").onchange = event => {
+  const item = examples.get(event.target.value);
+  event.target.value = "";
+  if (item && confirmReplace()) runOpen(() => format(item.model));
+};
+function drawPlan() {
+  const canvas = el("part-plan"), ctx = canvas.getContext("2d");
+  const circle = el("part-profile").value === "circle";
+  const x = el(circle ? "part-radius" : "part-width").valueAsNumber;
+  const y = circle ? x : el("part-depth").valueAsNumber;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.lineWidth = 1; ctx.strokeStyle = "#d7dfd3";
+  ctx.beginPath();
+  for (let a=10; a<canvas.width; a+=24) { ctx.moveTo(a,0); ctx.lineTo(a,canvas.height); }
+  for (let a=4; a<canvas.height; a+=24) { ctx.moveTo(0,a); ctx.lineTo(canvas.width,a); }
+  ctx.stroke();
+  if (!(x > 0 && y > 0)) return;
+  const cx=248, cy=182, size=Math.max(x,y);
+  const w=(x/size)*290, h=(y/size)*290;
+  ctx.fillStyle="#a5c2ac"; ctx.strokeStyle="#284c35"; ctx.lineWidth=3;
+  ctx.beginPath();
+  if (circle) ctx.arc(cx,cy,w/2,0,2*Math.PI);
+  else ctx.rect(cx-w/2,cy-h/2,w,h);
+  ctx.fill(); ctx.stroke();
+  ctx.lineWidth=1.5; ctx.strokeStyle="#526e58"; ctx.setLineDash([9,6,2,6]);
+  ctx.beginPath(); ctx.moveTo(cx-w/2-20,cy); ctx.lineTo(cx+w/2+20,cy);
+  ctx.moveTo(cx,cy-h/2-20); ctx.lineTo(cx,cy+h/2+20); ctx.stroke(); ctx.setLineDash([]);
+  ctx.font="21px Menlo,Consolas,monospace"; ctx.fillStyle="#203c2a"; ctx.textAlign="center";
+  if (circle) {
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+w/2*.707,cy-h/2*.707);
+    ctx.lineTo(cx+w/2*.707+30,cy-h/2*.707); ctx.stroke();
+    ctx.fillText("R "+x,cx+w/2*.707+28,cy-h/2*.707-9);
+  } else {
+    ctx.fillText(String(x),cx,cy+h/2+42);
+    ctx.save(); ctx.translate(cx+w/2+40,cy); ctx.rotate(-Math.PI/2); ctx.fillText(String(y),0,0); ctx.restore();
+  }
+}
+function showPartFields() {
+  const append = partPanel.dataset.mode === "append";
+  const circle = el("part-profile").value === "circle";
+  const solid = append || el("part-result").value === "solid";
+  function show(node, visible) {
+    node.hidden = !visible;
+    for (const control of node.querySelectorAll("input,select")) control.disabled = !visible;
+  }
+  for (const node of partForm.querySelectorAll("[data-new]")) show(node,!append);
+  el("part-plan-dims").hidden = append;
+  show(el("part-width-field"),!append && !circle);
+  show(el("part-depth-field"),!append && !circle);
+  show(el("part-radius-field"),!append && circle);
+  show(el("part-height-field"),solid);
+  el("part-context").hidden = !append;
+  el("build-part").textContent = append ? "应用拉伸" : solid ? "创建实体" : "创建草图";
+  if (!append) drawPlan();
+}
+function showPart(append) {
+  partPanel.dataset.mode = append ? "append" : "new";
+  partForm.reset();
+  for (const input of partForm.querySelectorAll("input")) input.setCustomValidity("");
+  el("part-error").textContent = "";
+  el("part-title").textContent = append ? "拉伸草图" : "新建模型";
+  if (append) el("part-context").textContent = "输入草图 · " + current.features.at(-1).id;
+  showPartFields(); partPanel.showModal();
+  const first = el(append ? "part-height" : "part-name");
+  first.focus(); first.select();
+}
+function unusedName(base,names) {
+  if (!names.has(base)) return base;
+  let i = 2;
+  while (names.has(base+"_"+i)) i++;
+  return base+"_"+i;
+}
+function partDocument(append) {
+  const circle = el("part-profile").value === "circle";
+  const doc = append ? JSON.parse(canonical) : {
+    version:1, name:el("part-name").value.trim(), parameters:{}, features:[]
+  };
+  if (!append) {
+    const args = circle ? {radius:"radius"} : {width:"width",height:"depth"};
+    for (const key of Object.values(args)) doc.parameters[key] = el("part-"+key).valueAsNumber;
+    doc.features.push({id:circle?"圆形草图":"矩形草图",op:circle?"circle":"rectangle",args,inputs:[]});
+  }
+  if (append || el("part-result").value === "solid") {
+    const height = unusedName("height",new Set(Object.keys(doc.parameters)));
+    const id = unusedName("拉伸",new Set(doc.features.map(feature=>feature.id)));
+    doc.parameters[height] = el("part-height").valueAsNumber;
+    doc.features.push({id,op:"extrude",args:{height},inputs:[doc.features.at(-1).id]});
+  }
+  return doc;
+}
+el("new-model").onclick = () => showPart(false);
+el("extrude-sketch").onclick = () => showPart(true);
+el("close-part").onclick = () => partPanel.close();
+partPanel.addEventListener("cancel",event=>{ if (busy) event.preventDefault(); });
+partForm.oninput = event => {
+  if (event.target instanceof HTMLInputElement) event.target.setCustomValidity("");
+  el("part-error").textContent = "";
+  showPartFields();
+};
+partForm.onsubmit = async event => {
+  event.preventDefault();
+  const append = partPanel.dataset.mode === "append";
+  for (const input of partForm.querySelectorAll("input:enabled")) {
+    if (input.type === "number") {
+      const height = input.id === "part-height";
+      if (height ? input.valueAsNumber === 0 : input.valueAsNumber <= 0)
+        input.setCustomValidity(height ? "拉伸高度必须大于零或小于零。" : "草图尺寸必须大于零。");
+    } else if (!input.value.trim()) input.setCustomValidity("请填写模型名称。");
+  }
+  if (!partForm.reportValidity() || (!append && !confirmReplace())) return;
+  if (await runOpen(()=>format(partDocument(append)),{isModified:true,historyMode:append?"edit":"reset"},el("part-error"))) {
+    partPanel.close(); el("open-source").focus();
+  }
+};
+const holePanel = el("hole-panel"), holeForm = el("hole-form"), holeCanvas = el("hole-plan");
+const shortNumber = n => Number(n.toPrecision(9));
+function makeHolePlan(data) {
+  const [low, high] = data.metrics.bounds;
+  const w = holeCanvas.width, h = holeCanvas.height;
+  const scale = Math.min((w-116)/(high[0]-low[0]),(h-104)/(high[1]-low[1]));
+  const midX = (low[0]+high[0])/2, midY = (low[1]+high[1])/2;
+  const px = x => w/2 + (x-midX)*scale, py = y => h/2 - (y-midY)*scale;
+  const background = document.createElement("canvas");
+  background.width = w; background.height = h;
+  const g = background.getContext("2d"), material = new Path2D(), top = new Path2D();
+  g.fillStyle = "#eff3eb"; g.fillRect(0,0,w,h);
+  g.beginPath(); g.strokeStyle="#d8e0d4";
+  for(let x=0;x<w;x+=32){g.moveTo(x,0);g.lineTo(x,h);}
+  for(let y=0;y<h;y+=32){g.moveTo(0,y);g.lineTo(w,y);}
+  g.stroke();
+  const zTolerance = Math.max((high[2]-low[2])*1e-8,1e-6);
+  for (const triangle of data.triangles) {
+    const [a,b,c] = triangle.map(i=>data.vertices[i]);
+    if ((b[0]-a[0])*(c[1]-a[1]) <= (b[1]-a[1])*(c[0]-a[0])) continue;
+    const isTop = Math.min(a[2],b[2],c[2]) >= high[2]-zTolerance;
+    for (const path of isTop ? [material,top] : [material]) {
+      path.moveTo(px(a[0]),py(a[1])); path.lineTo(px(b[0]),py(b[1]));
+      path.lineTo(px(c[0]),py(c[1])); path.closePath();
+    }
+  }
+  g.fillStyle="#b0c5af"; g.fill(material); g.fillStyle="#83aa8d"; g.fill(top);
+  const left=px(low[0]),right=px(high[0]),upper=py(high[1]),bottom=py(low[1]);
+  g.strokeStyle="#657e69";g.lineWidth=1.5;g.setLineDash([7,5]);
+  g.strokeRect(left,upper,right-left,bottom-upper);g.setLineDash([]);
+  g.fillStyle="#294334"; g.font="19px Menlo,Consolas,monospace";
+  g.textAlign="center";g.fillText("X  "+shortNumber(high[0]-low[0])+" mm",w/2,bottom+30);
+  g.save();g.translate(left-17,h/2);g.rotate(-Math.PI/2);
+  g.fillText("Y  "+shortNumber(high[1]-low[1])+" mm",0,0);g.restore();
+  // Pick a useful point on a ring or flange when its centre is already hollow.
+  let x = midX, y = midY;
+  if (!g.isPointInPath(material,px(x),py(y))) {
+    for (const fraction of [.2,.3,.4,.45]) {
+      const candidate = midX+(high[0]-low[0])*fraction;
+      if (g.isPointInPath(material,px(candidate),py(midY))) { x=candidate; break; }
+    }
+    if (x===midX) {
+      for (const triangle of data.triangles) {
+        const [a,b,c] = triangle.map(i=>data.vertices[i]);
+        if ((b[0]-a[0])*(c[1]-a[1]) <= (b[1]-a[1])*(c[0]-a[0])) continue;
+        x=(a[0]+b[0]+c[0])/3; y=(a[1]+b[1]+c[1])/3; break;
+      }
+    }
+  }
+  return {background,low,high,midX,midY,scale,px,py,x,y};
+}
+function drawHole() {
+  const g=holeCanvas.getContext("2d"), w=holeCanvas.width, h=holeCanvas.height;
+  g.clearRect(0,0,w,h);
+  if (!holePlan) return;
+  g.drawImage(holePlan.background,0,0);
+  const x=el("hole-x").valueAsNumber,y=el("hole-y").valueAsNumber,d=el("hole-diameter").valueAsNumber;
+  if (![x,y].every(Number.isFinite)) return;
+  const cx=holePlan.px(x),cy=holePlan.py(y);
+  g.lineWidth=3;g.strokeStyle="#9d441c";g.fillStyle="#e1893955";g.beginPath();
+  const r=d*holePlan.scale/2;
+  if (r>0 && Number.isFinite(r)) {g.arc(cx,cy,r,0,2*Math.PI);g.fill();g.stroke();}
+  g.beginPath();g.moveTo(cx-13,cy);g.lineTo(cx+13,cy);g.moveTo(cx,cy-13);g.lineTo(cx,cy+13);g.stroke();
+}
+function showHoleDepth() {
+  const blind = el("hole-mode").value === "blind";
+  el("hole-depth-field").hidden = el("hole-depth").disabled = !blind;
+}
+function unlinkHoleCenter() {
+  linkedHoleCenter=null;
+  el("previous-center").textContent="沿用上一孔心";
+}
+el("add-hole").onclick = async () => {
+  if (el("add-hole").disabled) return;
+  holeForm.reset(); holePlan=null; unlinkHoleCenter(); drawHole(); showHoleDepth();
+  for(const input of holeForm.querySelectorAll("input")) input.setCustomValidity("");
+  el("previous-center").hidden = !current.features.some(f=>f.op==="hole");
+  el("hole-error").textContent="";el("hole-top").textContent="正在读取实体投影…";
+  el("hole-context").textContent="输入实体 · "+current.features.at(-1).id;
+  holePanel.showModal(); sync();
+  const controller = new AbortController(); holeRequest=controller;
+  try {
+    const response=await fetch("/api/rebuild",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:current,overrides:{}}),signal:controller.signal});
+    const data=await response.json();
+    if (!response.ok) throw new Error(data.error || "读取实体失败");
+    if (controller!==holeRequest || !holePanel.open) return;
+    holePlan=makeHolePlan(data);
+    const {low,high,x,y}=holePlan;
+    el("hole-x").value=shortNumber(x);el("hole-y").value=shortNumber(y);
+    el("hole-diameter").value=Number((Math.min(high[0]-low[0],high[1]-low[1])/8).toPrecision(2));
+    el("hole-depth").value=Number(((high[2]-low[2])/2).toPrecision(3));
+    el("hole-top").textContent="起钻面 Z = "+shortNumber(high[2])+" mm，沿 −Z 方向加工";
+    drawHole();sync();el("hole-diameter").focus({preventScroll:true});el("hole-diameter").select();
+  } catch (error) {
+    if (controller!==holeRequest || controller.signal.aborted) return;
+    el("hole-error").textContent=String(error.message || error);
+    el("hole-top").textContent="无法读取实体投影";
+  }
+};
+el("close-hole").onclick = () => holePanel.close();
+holePanel.addEventListener("cancel",e=>{if (busy) e.preventDefault();});
+holePanel.addEventListener("close",()=>{
+  holeRequest?.abort(); holeRequest=null; holePlan=null; sync();
+});
+holeCanvas.onclick = e=>{
+  if (!holePlan || busy) return;
+  const rect=holeCanvas.getBoundingClientRect();
+  const dx=((e.clientX-rect.left)/rect.width-.5)*holeCanvas.width/holePlan.scale;
+  const dy=(.5-(e.clientY-rect.top)/rect.height)*holeCanvas.height/holePlan.scale;
+  unlinkHoleCenter();
+  el("hole-x").value=shortNumber(holePlan.midX+dx);el("hole-y").value=shortNumber(holePlan.midY+dy);
+  el("hole-error").textContent="";drawHole();
+};
+el("previous-center").onclick = ()=>{
+  const previous=current.features.findLast(f=>f.op==="hole");
+  linkedHoleCenter=previous.args;
+  for (const key of ["x","y"]) {
+    const arg=previous.args[key];
+    el("hole-"+key).value=typeof arg==="string" ? current.parameters[arg] : arg;
+  }
+  el("previous-center").textContent="已沿用 · "+previous.id;
+  el("hole-error").textContent="";drawHole();
+};
+holeForm.oninput = e=>{
+  if (e.target instanceof HTMLInputElement) e.target.setCustomValidity("");
+  if (e.target.id==="hole-x" || e.target.id==="hole-y") unlinkHoleCenter();
+  el("hole-error").textContent="";showHoleDepth();drawHole();
+};
+holeForm.onsubmit = async e=>{
+  e.preventDefault();
+  if (busy || !holePlan) return;
+  const blind=el("hole-mode").value==="blind";
+  for(const id of blind ? ["hole-diameter","hole-depth"] : ["hole-diameter"]) {
+    const input=el(id);
+    if (!(input.valueAsNumber>0)) input.setCustomValidity("尺寸必须大于零。");
+  }
+  if (!holeForm.reportValidity()) return;
+  const doc=JSON.parse(canonical);
+  const names=new Set(Object.keys(doc.parameters)), args={};
+  for (const key of ["diameter","x","y",...(blind ? ["depth"] : [])]) {
+    if (linkedHoleCenter && (key==="x" || key==="y")) {args[key]=linkedHoleCenter[key];continue;}
+    const name=unusedName("hole_"+key,names); names.add(name);
+    doc.parameters[name]=el("hole-"+key).valueAsNumber;
+    args[key]=name;
+  }
+  if (!blind) args.depth=null;
+  const id=unusedName(blind ? "盲孔" : "通孔",new Set(doc.features.map(f=>f.id)));
+  doc.features.push({id,op:"hole",args,inputs:[doc.features.at(-1).id]});
+  if (await runOpen(()=>format(doc),{isModified:true,historyMode:"edit"},el("hole-error"))) {
+    holePanel.close();el("add-hole").focus();
+  }
+};
+el("import-model").onclick = () => el("local-file").click();
+el("local-file").onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (file && confirmReplace()) runOpen(() => file.text());
+};
+el("open-source").onclick = () => { dialog.showModal(); source.focus(); };
+el("close-source").onclick = () => {
+  dialog.close();
+  if (dirtySource()) report("源码草稿已保留。应用或恢复源码后可继续调整参数。");
+};
+dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
+source.oninput = () => {
+  el("source-error").textContent = ""; sync();
+  clearTimeout(saveTimer); saveTimer = setTimeout(remember, 200);
+};
+el("reset-source").onclick = () => {
+  source.value = canonical; el("source-error").textContent = "";
+  report(""); remember(); sync();
+};
+el("apply-source").onclick = () => runOpen(() => source.value, {isModified:true, historyMode:"edit"}, el("source-error"));
+el("save-model").onclick = () => {
+  if (el("save-model").disabled) return;
+  const url = URL.createObjectURL(new Blob([canonical + "\n"],{type:"application/json"}));
+  const link = document.createElement("a"); link.href = url; link.download = current.name + ".json";
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  edits.markSaved(current); modified = false; remember();
+};
+async function start() {
+  busy = true; sync();
+  let libraryError = "";
+  try {
+    const response = await fetch("/api/examples");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    for (const item of (await response.json()).examples) {
+      examples.set(item.id,item); el("example-list").add(new Option(item.name,item.id));
+    }
+  } catch (error) { libraryError = "读取示例库失败：" + error.message; }
+  busy = false; sync();
+  let saved;
+  try { saved = JSON.parse(sessionStorage.getItem(storageKey)); } catch { /* No recoverable session. */ }
+  if (saved?.model && await runOpen(()=>format(saved.model), {
+    draft:typeof saved.draft === "string" ? saved.draft : null, isModified:Boolean(saved.modified), savedEdits:saved.edits
+  })) {
+    if (libraryError) report(libraryError, true);
+    return;
+  }
+  const first = examples.get("flange") || examples.values().next().value;
+  if (first) await runOpen(()=>format(first.model));
+  else report(libraryError || "示例库为空，可新建或导入模型。", true);
+}
+start();
+</script>
+</body>
+</html>

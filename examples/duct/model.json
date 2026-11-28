@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "name": "偏心变径接管",
+  "parameters": {
+    "height": 40,
+    "outlet_offset": 8,
+    "collar_height": 8,
+    "inlet_outer_radius": 28,
+    "outlet_outer_radius": 16,
+    "inlet_inner_radius": 24,
+    "outlet_inner_radius": 12
+  },
+  "features": [
+    {
+      "id": "外壁入口",
+      "op": "circle",
+      "args": {
+        "radius": "inlet_outer_radius"
+      },
+      "inputs": []
+    },
+    {
+      "id": "外壁直段末端",
+      "op": "translate",
+      "args": {
+        "x": 0,
+        "y": 0,
+        "z": "collar_height"
+      },
+      "inputs": [
+        "外壁入口"
+      ]
+    },
+    {
+      "id": "外壁出口草图",
+      "op": "circle",
+      "args": {
+        "radius": "outlet_outer_radius"
+      },
+      "inputs": []
+    },
+    {
+      "id": "外壁偏心出口",
+      "op": "translate",
+      "args": {
+        "x": "outlet_offset",
+        "y": 0,
+        "z": "height"
+      },
+      "inputs": [
+        "外壁出口草图"
+      ]
+    },
+    {
+      "id": "外壁放样",
+      "op": "loft",
+      "args": {
+        "ruled": true
+      },
+      "inputs": [
+        "外壁入口",
+        "外壁直段末端",
+        "外壁偏心出口"
+      ]
+    },
+    {
+      "id": "内腔入口",
+      "op": "circle",
+      "args": {
+        "radius": "inlet_inner_radius"
+      },
+      "inputs": []
+    },
+    {
+      "id": "内腔直段末端",
+      "op": "translate",
+      "args": {
+        "x": 0,
+        "y": 0,
+        "z": "collar_height"
+      },
+      "inputs": [
+        "内腔入口"
+      ]
+    },
+    {
+      "id": "内腔出口草图",
+      "op": "circle",
+      "args": {
+        "radius": "outlet_inner_radius"
+      },
+      "inputs": []
+    },
+    {
+      "id": "内腔偏心出口",
+      "op": "translate",
+      "args": {
+        "x": "outlet_offset",
+        "y": 0,
+        "z": "height"
+      },
+      "inputs": [
+        "内腔出口草图"
+      ]
+    },
+    {
+      "id": "内腔放样",
+      "op": "loft",
+      "args": {
+        "ruled": true
+      },
+      "inputs": [
+        "内腔入口",
+        "内腔直段末端",
+        "内腔偏心出口"
+      ]
+    },
+    {
+      "id": "贯通接管",
+      "op": "cut",
+      "args": {},
+      "inputs": [
+        "外壁放样",
+        "内腔放样"
+      ]
+    }
+  ]
+}

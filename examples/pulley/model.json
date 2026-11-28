@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "name": "V 形槽带轮",
+  "parameters": {
+    "bore_radius": 8,
+    "hub_radius": 14,
+    "rim_inner_radius": 23,
+    "groove_root_radius": 30,
+    "outer_radius": 36
+  },
+  "features": [
+    {
+      "id": "axial_section",
+      "op": "polygon",
+      "args": {
+        "points": [
+          [
+            "bore_radius",
+            -13
+          ],
+          [
+            "hub_radius",
+            -13
+          ],
+          [
+            "hub_radius",
+            -4
+          ],
+          [
+            "rim_inner_radius",
+            -4
+          ],
+          [
+            "rim_inner_radius",
+            -9
+          ],
+          [
+            "outer_radius",
+            -9
+          ],
+          [
+            "outer_radius",
+            -6
+          ],
+          [
+            "groove_root_radius",
+            0
+          ],
+          [
+            "outer_radius",
+            6
+          ],
+          [
+            "outer_radius",
+            9
+          ],
+          [
+            "rim_inner_radius",
+            9
+          ],
+          [
+            "rim_inner_radius",
+            4
+          ],
+          [
+            "hub_radius",
+            4
+          ],
+          [
+            "hub_radius",
+            13
+          ],
+          [
+            "bore_radius",
+            13
+          ]
+        ]
+      },
+      "inputs": []
+    },
+    {
+      "id": "section_xz",
+      "op": "rotate",
+      "args": {
+        "axis": "x",
+        "degrees": 90
+      },
+      "inputs": [
+        "axial_section"
+      ]
+    },
+    {
+      "id": "pulley",
+      "op": "revolve",
+      "args": {
+        "axis": "z",
+        "degrees": 360
+      },
+      "inputs": [
+        "section_xz"
+      ]
+    }
+  ]
+}

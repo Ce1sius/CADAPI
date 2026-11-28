@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "name": "三孔圆角安装板",
+  "parameters": {
+    "plate_thickness": 10,
+    "corner_radius": 8,
+    "bore_radius": 10,
+    "chamfer_distance": 1.5
+  },
+  "features": [
+    {
+      "id": "板坯轮廓",
+      "op": "rectangle",
+      "args": {
+        "width": 84,
+        "height": 48
+      },
+      "inputs": []
+    },
+    {
+      "id": "拉伸板坯",
+      "op": "extrude",
+      "args": {
+        "height": "plate_thickness"
+      },
+      "inputs": [
+        "板坯轮廓"
+      ]
+    },
+    {
+      "id": "外缘圆角",
+      "op": "fillet",
+      "args": {
+        "radius": "corner_radius",
+        "edges": {
+          "parallel": "z"
+        }
+      },
+      "inputs": [
+        "拉伸板坯"
+      ]
+    },
+    {
+      "id": "中心孔刀具",
+      "op": "cylinder",
+      "args": {
+        "radius": "bore_radius",
+        "height": "plate_thickness"
+      },
+      "inputs": []
+    },
+    {
+      "id": "中心通孔",
+      "op": "cut",
+      "args": {},
+      "inputs": [
+        "外缘圆角",
+        "中心孔刀具"
+      ]
+    },
+    {
+      "id": "安装孔刀具",
+      "op": "cylinder",
+      "args": {
+        "radius": 4,
+        "height": "plate_thickness"
+      },
+      "inputs": []
+    },
+    {
+      "id": "右孔定位",
+      "op": "translate",
+      "args": {
+        "x": 27,
+        "y": 0,
+        "z": 0
+      },
+      "inputs": [
+        "安装孔刀具"
+      ]
+    },
+    {
+      "id": "右侧通孔",
+      "op": "cut",
+      "args": {},
+      "inputs": [
+        "中心通孔",
+        "右孔定位"
+      ]
+    },
+    {
+      "id": "左孔定位",
+      "op": "rotate",
+      "args": {
+        "axis": "z",
+        "degrees": 180
+      },
+      "inputs": [
+        "右孔定位"
+      ]
+    },
+    {
+      "id": "三孔板",
+      "op": "cut",
+      "args": {},
+      "inputs": [
+        "右侧通孔",
+        "左孔定位"
+      ]
+    },
+    {
+      "id": "孔口倒角",
+      "op": "chamfer",
+      "args": {
+        "distance": "chamfer_distance",
+        "edges": {
+          "at": "zmax",
+          "kind": "full_circle"
+        }
+      },
+      "inputs": [
+        "三孔板"
+      ]
+    }
+  ]
+}

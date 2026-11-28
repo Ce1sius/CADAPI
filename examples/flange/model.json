@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "name": "圆周阵列安装法兰",
+  "parameters": {
+    "bolt_count": 4,
+    "outer_radius": 36,
+    "plate_thickness": 8,
+    "hub_radius": 18,
+    "hub_height": 10,
+    "bore_radius": 8,
+    "bolt_circle_radius": 27,
+    "hole_radius": 3
+  },
+  "features": [
+    {
+      "id": "outline",
+      "op": "circle",
+      "args": {
+        "radius": "outer_radius"
+      },
+      "inputs": []
+    },
+    {
+      "id": "plate",
+      "op": "extrude",
+      "args": {
+        "height": "plate_thickness"
+      },
+      "inputs": [
+        "outline"
+      ]
+    },
+    {
+      "id": "plate_bore_tool",
+      "op": "cylinder",
+      "args": {
+        "radius": "bore_radius",
+        "height": "plate_thickness"
+      },
+      "inputs": []
+    },
+    {
+      "id": "bored_plate",
+      "op": "cut",
+      "args": {},
+      "inputs": [
+        "plate",
+        "plate_bore_tool"
+      ]
+    },
+    {
+      "id": "bolt_tool",
+      "op": "cylinder",
+      "args": {
+        "radius": "hole_radius",
+        "height": "plate_thickness"
+      },
+      "inputs": []
+    },
+    {
+      "id": "bolt_0",
+      "op": "translate",
+      "args": {
+        "x": "bolt_circle_radius",
+        "y": 0,
+        "z": 0
+      },
+      "inputs": [
+        "bolt_tool"
+      ]
+    },
+    {
+      "id": "bolt_pattern",
+      "op": "circular_pattern",
+      "args": {
+        "count": "bolt_count",
+        "axis": "z",
+        "degrees": 360
+      },
+      "inputs": [
+        "bolt_0"
+      ]
+    },
+    {
+      "id": "drilled_plate",
+      "op": "cut",
+      "args": {},
+      "inputs": [
+        "bored_plate",
+        "bolt_pattern"
+      ]
+    },
+    {
+      "id": "hub_blank",
+      "op": "cylinder",
+      "args": {
+        "radius": "hub_radius",
+        "height": "hub_height"
+      },
+      "inputs": []
+    },
+    {
+      "id": "hub_bore_tool",
+      "op": "cylinder",
+      "args": {
+        "radius": "bore_radius",
+        "height": "hub_height"
+      },
+      "inputs": []
+    },
+    {
+      "id": "hub_ring",
+      "op": "cut",
+      "args": {},
+      "inputs": [
+        "hub_blank",
+        "hub_bore_tool"
+      ]
+    },
+    {
+      "id": "raised_hub",
+      "op": "translate",
+      "args": {
+        "x": 0,
+        "y": 0,
+        "z": "plate_thickness"
+      },
+      "inputs": [
+        "hub_ring"
+      ]
+    },
+    {
+      "id": "flange",
+      "op": "union",
+      "args": {},
+      "inputs": [
+        "drilled_plate",
+        "raised_hub"
+      ]
+    }
+  ]
+}
